@@ -2,7 +2,7 @@
 
 A modular e-commerce backend built with **NestJS** to practise **Clean Architecture (Hexagonal / Ports & Adapters)**, **Domain-Driven Design (DDD)**, and **CQRS (Command Query Responsibility Segregation)** with an event-driven **Saga**.
 
-> **About this project:** it started as a Udemy course project, and I extended it beyond the course. It is a learning and portfolio project, not a production system. See [Known Limitations](#-known-limitations) for what is missing.
+> **About this project:** I built it by following a Udemy course, and the architecture (Hexagonal, CQRS) and Drizzle ORM are the course's choices. It is a learning project, not a production system. See [Changes After the Course](#-changes-after-the-course) and [Known Limitations](#-known-limitations).
 
 ---
 
@@ -26,6 +26,7 @@ A modular e-commerce backend built with **NestJS** to practise **Clean Architect
   - [Orders](#3-orders-orders)
   - [Payments](#4-payments-payments)
 - [Testing](#-testing)
+- [Changes After the Course](#-changes-after-the-course)
 - [Known Limitations](#-known-limitations)
 - [Scripts](#-scripts)
 
@@ -371,6 +372,16 @@ npm run test:e2e  # HTTP tests: order, payment webhook, saga, cancellation
 ```
 
 Neither needs Docker. The e2e tests run the real controllers, buses, handlers and saga, and replace only the outbound ports (repositories, Stripe, email) with in-memory fakes. The Drizzle, MongoDB, Stripe and Nodemailer adapters therefore have no automated tests.
+
+---
+
+## 🔧 Changes After the Course
+
+These were made with AI assistance (Claude Code) in [PR #1](https://github.com/erdemnagikho/clean_architecture_with_nestjs/pull/1):
+
+- **Orders are priced from the catalog.** The API used to accept the unit price and discount from the client and pass that amount to Stripe, so a customer could choose their own price. Clients now send only product IDs and quantities.
+- **The cancel event is published after the save.** `Order.cancel()` used to publish it immediately, so a failed save could still send a cancellation email. The aggregate now only records the event, and the command handler publishes it once the order is stored.
+- **Tests were added** for the domain rules, the command handlers and the order flow over HTTP.
 
 ---
 
