@@ -193,7 +193,5 @@ export class Order extends AggregateRoot {
         this._updatedAt = new Date();
 
         this.apply(new OrderCancelledEvent(this._id.getValue(), this._customerId));
-
-        this.commit();
     }
 }

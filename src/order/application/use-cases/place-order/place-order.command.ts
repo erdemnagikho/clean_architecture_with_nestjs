@@ -1,10 +1,6 @@
 export interface PlaceOrderItemDto {
     productId: string;
-    productName: string;
-    unitPrice: number;
-    currency: string;
     quantity: number;
-    discount?: number;
 }
 
 export class PlaceOrderCommand {
