@@ -26,7 +26,7 @@ export class RegisterCustomerDto {
     @MaxLength(100)
     lastName: string;
 
-    @ApiProperty({ example: '+1234567890', description: 'Customer phone number' })
+    @ApiProperty({ example: '+14155552671', description: 'Customer phone number' })
     @IsPhoneNumber()
     phone: string;
 }

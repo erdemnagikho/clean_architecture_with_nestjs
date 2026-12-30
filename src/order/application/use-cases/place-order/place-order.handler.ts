@@ -3,7 +3,6 @@ import { PlaceOrderCommand } from './place-order.command';
 import { Inject } from '@nestjs/common';
 import { ORDER_REPOSITORY, OrderRepository } from '../../../application/ports/order.repository.port';
 import { OrderItem } from '../../../domain/entities/order-item.entity';
-import { Money } from '../../../../shared/domain/value-objects/money.vo';
 import { ShippingAddress } from '../../../domain/value-objects/shipping-address.vo';
 import { Order } from '../../../domain/entities/order.entity';
 import { CUSTOMER, CustomerPort } from '../../ports/customer.port';
@@ -34,27 +33,26 @@ export class PlaceOrderHandler implements ICommandHandler<PlaceOrderCommand> {
             );
         }
 
+        // Name and price come from the catalog, never from the request.
+        const items: OrderItem[] = [];
         for (const item of command.items) {
-            const productExists = await this.product.exists(item.productId);
-            if (!productExists) {
+            const product = await this.product.findById(item.productId);
+            if (!product) {
                 throw new ApplicationException(
                     `Product with id ${item.productId} not found`,
                     ApplicationExceptionCode.NOT_FOUND,
                 );
             }
-        }
 
-        const items = command.items.map((item) =>
-            OrderItem.create(
-                item.productId,
-                item.productName,
-                Money.create(item.unitPrice, item.currency),
-                item.quantity,
-                item.discount !== undefined
-                    ? Money.create(item.discount, item.currency)
-                    : undefined,
-            ),
-        );
+            items.push(
+                OrderItem.create(
+                    product.id,
+                    product.name,
+                    product.price,
+                    item.quantity,
+                ),
+            );
+        }
 
         const shippingAddress = ShippingAddress.create({
             street: command.shippingStreet,

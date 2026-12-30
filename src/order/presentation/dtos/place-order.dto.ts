@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { IsString, IsUUID, MinLength, MaxLength, IsNumber, Min, IsOptional, IsArray, ValidateNested, ArrayMinSize } from "class-validator";
+import { IsString, IsUUID, IsNumber, Min, IsArray, ValidateNested, ArrayMinSize } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
 export class PlaceOrderItemDto {
@@ -7,34 +7,10 @@ export class PlaceOrderItemDto {
     @IsUUID()
     productId: string;
 
-    @ApiProperty({ example: 'Wireless Mechanical Keyboard', description: 'Product name' })
-    @IsString()
-    @MinLength(1)
-    @MaxLength(255)
-    productName: string;
-
-    @ApiProperty({ example: 129.99, description: 'Unit price' })
-    @IsNumber()
-    @Min(0)
-    unitPrice: number;
-
-    @ApiProperty({ example: 'USD', default: 'USD', required: false, description: 'Currency code' })
-    @IsString()
-    @MaxLength(3)
-    @MinLength(3)
-    @IsOptional()
-    currency?: string = 'USD';
-
     @ApiProperty({ example: 2, description: 'Quantity to order' })
     @IsNumber()
     @Min(1)
     quantity: number;
-
-    @ApiProperty({ example: 0, default: 0, required: false, description: 'Discount amount' })
-    @IsNumber()
-    @Min(0)
-    @IsOptional()
-    discount?: number = 0;
 }
 
 export class PlaceOrderDto {
@@ -65,7 +41,7 @@ export class PlaceOrderDto {
     @IsString()
     shippingZipCode: string;
 
-    @ApiProperty({ example: 'USA', description: 'Shipping country' })
+    @ApiProperty({ example: 'US', description: 'Shipping country (2-letter ISO code)' })
     @IsString()
     shippingCountry: string;
 }

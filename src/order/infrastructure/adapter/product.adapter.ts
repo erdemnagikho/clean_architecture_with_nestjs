@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ProductPort } from '../../application/ports/product.port';
+import { CatalogProduct, ProductPort } from '../../application/ports/product.port';
 import {
     PRODUCT_REPOSITORY,
     ProductRepository,
@@ -13,10 +13,16 @@ export class ProductAdapter implements ProductPort {
         private readonly productRepository: ProductRepository,
     ) { }
 
-    async exists(productId: string): Promise<boolean> {
+    async findById(productId: string): Promise<CatalogProduct | null> {
         const product = await this.productRepository.findById(
             new ProductId(productId),
         );
-        return product !== null;
+        if (!product) return null;
+
+        return {
+            id: product.id.getValue(),
+            name: product.name,
+            price: product.price,
+        };
     }
 }

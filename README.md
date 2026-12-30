@@ -1,6 +1,8 @@
 # 🛍️ Clean Shop — NestJS Clean Architecture & DDD Showcase
 
-A production-grade, modular e-commerce backend built with **NestJS**, adhering strictly to the principles of **Clean Architecture (Hexagonal / Ports & Adapters)**, **Domain-Driven Design (DDD)**, and **CQRS (Command Query Responsibility Segregation)** with event-driven **Sagas**.
+A modular e-commerce backend built with **NestJS** to practise **Clean Architecture (Hexagonal / Ports & Adapters)**, **Domain-Driven Design (DDD)**, and **CQRS (Command Query Responsibility Segregation)** with an event-driven **Saga**.
+
+> **About this project:** it started as a Udemy course project, and I extended it beyond the course. It is a learning and portfolio project, not a production system. See [Known Limitations](#-known-limitations) for what is missing.
 
 ---
 
@@ -23,24 +25,26 @@ A production-grade, modular e-commerce backend built with **NestJS**, adhering s
   - [Products](#2-products-products)
   - [Orders](#3-orders-orders)
   - [Payments](#4-payments-payments)
+- [Testing](#-testing)
+- [Known Limitations](#-known-limitations)
 - [Scripts](#-scripts)
 
 ---
 
 ## 🏛️ Architectural Highlights
 
-- **Clean Architecture & Hexagonal Ports & Adapters:** Complete decoupling of business logic from frameworks, ORMs, and third-party delivery mechanisms. Domain and Application layers hold no infrastructure dependencies.
+- **Clean Architecture & Hexagonal Ports & Adapters:** Business logic does not depend on the ORM, Stripe, or SMTP; those sit behind ports. The domain and application layers do depend on NestJS itself: aggregates extend the `AggregateRoot` of `@nestjs/cqrs`, and handlers use Nest decorators.
 - **Domain-Driven Design (DDD):**
   - **Aggregates & Entities:** Rich domain models encapsulating business invariants and state transitions (e.g., `Order`, `Payment`, `Customer`, `Product`).
   - **Value Objects:** Immutable objects with self-validation (`Money`, `Email`, `OrderId`, `OrderStatus`, `ShippingAddress`, `Sku`).
   - **Domain Events:** Decoupled event propagation for cross-boundary side-effects (`OrderPlacedEvent`, `OrderConfirmedEvent`, `OrderShippedEvent`, `PaymentCompletedEvent`).
 - **CQRS (Command Query Responsibility Segregation):**
-  - **Commands (`CommandBus`):** Intent-driven mutation use cases with transactional consistency.
-  - **Queries (`QueryBus`):** Optimized read operations returning presentation DTOs without domain mutation overhead.
+  - **Commands (`CommandBus`):** Intent-driven mutation use cases. Each handler saves the aggregate first and publishes its events afterwards.
+  - **Queries (`QueryBus`):** Read use cases kept apart from writes. They load the same aggregates from the same tables; there is no separate read model.
 - **Saga Pattern (Reactivity with RxJS):**
-  - Cross-module distributed orchestration using `@Saga()` handlers. Reacts to domain events (e.g., `PaymentCompletedEvent`) and dispatches compensating/subsequent commands (e.g., `ConfirmOrderCommand`) asynchronously.
+  - Cross-module coordination inside one process using a `@Saga()` handler. It reacts to `PaymentCompletedEvent` and dispatches `ConfirmOrderCommand`. There are no compensating commands yet.
 - **Polyglot Persistence:**
-  - Dynamic repository injection via dependency inversion: The `Product` module seamlessly switches between **PostgreSQL (Drizzle ORM)** and **MongoDB** based on environment configuration (`DATABASE=postgres` or `DATABASE=mongodb`).
+  - Dynamic repository injection via dependency inversion: The `Product` module switches between **PostgreSQL (Drizzle ORM)** and **MongoDB** based on environment configuration (`DATABASE=postgres` or `DATABASE=mongodb`). Ordering works only with `postgres`, see [Known Limitations](#-known-limitations).
 - **Domain Exception Handling:** Custom global exception filters (`DomainExceptionFilter`, `ApplicationExceptionFilter`) mapping business rule errors to appropriate semantic HTTP status codes.
 
 ---
@@ -63,7 +67,7 @@ A production-grade, modular e-commerce backend built with **NestJS**, adhering s
 
 ## 📂 Project Structure & Layers
 
-Every bounded context follows a strictly enforced 4-layer architecture:
+Every bounded context follows the same 4-layer structure (by convention, no lint rule enforces it):
 
 ```
 src/{module-name}/
@@ -96,6 +100,7 @@ src/{module-name}/
 3. **`order` (`/orders`):**
    - Manages order lifecycles: `PENDING` ➔ `CONFIRMED` ➔ `SHIPPED` ➔ `DELIVERED` (or `CANCELLED`).
    - Verifies customer and product existence through decoupled ports (`CustomerPort`, `ProductPort`) rather than direct database joins.
+   - Takes product names and prices from the catalog through `ProductPort`. A client sends only product IDs and quantities.
    - Houses the `OrderFulfillmentSaga` to coordinate cross-context order fulfillment.
 4. **`payment` (`/payments`):**
    - Handles Stripe Checkout session creation and processes cryptographically signed Stripe webhooks (`/payments/webhook`).
@@ -236,7 +241,7 @@ Once the application is running, access the interactive Swagger UI documentation
   "email": "customer@example.com",
   "firstName": "John",
   "lastName": "Doe",
-  "phone": "+1234567890"
+  "phone": "+14155552671"
 }
 ```
 
@@ -259,9 +264,11 @@ Once the application is running, access the interactive Swagger UI documentation
 ```json
 {
   "name": "Mechanical Keyboard",
+  "description": "Tactile switches",
   "price": 149.99,
   "currency": "USD",
-  "sku": "KB-MECH-001"
+  "sku": "KB-MECH-001",
+  "stock": 50
 }
 ```
 
@@ -287,20 +294,18 @@ Once the application is running, access the interactive Swagger UI documentation
   "items": [
     {
       "productId": "4fa85f64-5717-4562-b3fc-2c963f66afa7",
-      "productName": "Mechanical Keyboard",
-      "unitPrice": 149.99,
-      "currency": "USD",
-      "quantity": 1,
-      "discount": 0
+      "quantity": 1
     }
   ],
   "shippingStreet": "123 Main St",
   "shippingCity": "San Francisco",
   "shippingState": "CA",
   "shippingZipCode": "94101",
-  "shippingCountry": "USA"
+  "shippingCountry": "US"
 }
 ```
+- The unit price comes from the product catalog. Any price or discount in the request is ignored.
+- `shippingCountry` is a 2-letter ISO code.
 
 #### List Orders
 - **Method:** `GET /orders` *(Optional query parameter: `?customerId=<uuid>`)*
@@ -346,6 +351,7 @@ Once the application is running, access the interactive Swagger UI documentation
 - **Response:**
 ```json
 {
+  "paymentId": "81447680-21a1-4aad-98a3-caf5e369559f",
   "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_..."
 }
 ```
@@ -354,6 +360,29 @@ Once the application is running, access the interactive Swagger UI documentation
 - **Method:** `POST /payments/webhook`
 - **Headers:** `stripe-signature: <signature>`
 - **Body:** Raw payload from Stripe. Dispatches `ConfirmPaymentCommand` on `checkout.session.completed`.
+
+---
+
+## 🧪 Testing
+
+```bash
+npm run test      # Unit tests: domain rules and command handlers
+npm run test:e2e  # HTTP tests: order, payment webhook, saga, cancellation
+```
+
+Neither needs Docker. The e2e tests run the real controllers, buses, handlers and saga, and replace only the outbound ports (repositories, Stripe, email) with in-memory fakes. The Drizzle, MongoDB, Stripe and Nodemailer adapters therefore have no automated tests.
+
+---
+
+## 🚧 Known Limitations
+
+- **No authentication or authorization.** Anyone who can reach the API can list customers, or confirm an order through `PATCH /orders/:id/confirm` without paying.
+- **Orders need the PostgreSQL catalog.** `order_items.product_id` is a foreign key to the PostgreSQL `products` table, so with `DATABASE=mongodb` the catalog works but placing an order fails.
+- **Events can be lost.** They are published in memory after the save. If the process stops between the two, the email or the saga step never happens. There is no outbox.
+- **Stock is stored but not checked or reduced** when an order is placed.
+- **Cancelling a paid order does not refund it.**
+- **Discounts exist in the domain model only.** No API or pricing rule sets one.
+- **No CI pipeline.**
 
 ---
 

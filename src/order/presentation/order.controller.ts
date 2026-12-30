@@ -32,11 +32,7 @@ export class OrderController {
                 dto.customerId,
                 dto.items.map((item) => ({
                     productId: item.productId,
-                    productName: item.productName,
-                    unitPrice: item.unitPrice,
-                    currency: item.currency ?? 'USD',
                     quantity: item.quantity,
-                    discount: item.discount,
                 })),
                 dto.shippingStreet,
                 dto.shippingCity,
